@@ -87,6 +87,39 @@ REQUESTED ─────────> APPROVED ──────> LENT ──�
 | `LENDING` | `REQUEST`、`APPROVE`、`REJECT`、`CANCEL`、`LEND`、`RETURN` | `RESERVATION`／reservation ID（subjectは申請者） |
 | `MEMBER` | `REGISTER`、`RENAME` | subjectは対象user（Identity側の操作はFrameworkが別途記録） |
 
+### 5.1 監査の追跡方法
+
+- 監査の正本は`koiki_audit_event`とする。誰が（`actor_id`）、いつ（`occurred_at`）、何に対して（`resource_type`／`resource_id`、予約では申請者を`subject_id`）、何をしたか（`event_type`／`action`）をIDで記録する。
+- 具体的な内容は、そのIDで業務table（予約`lending_reservation`・備品`asset_item`・利用者`koiki_user`）を引いて確認する。予約・備品の行はアプリで削除しない。
+- アプリログは障害調査など運用のための補助と位置づけ、監査の根拠にはしない。
+  ログは業務更新と同じtransactionで確定・取消されず、保存期間・改ざん対策も保証しにくいためである。メールアドレス等の個人情報もログへ書かない。
+
+監査記録は業務更新と同じtransactionで書き込む。業務更新が失敗すれば監査も残らず、監査の書込みが失敗すれば業務更新も取り消される。
+このため、記録されるのは成功した更新操作とloginである。業務規則で拒否された操作、閲覧、logoutは記録しない。
+
+予約操作を備品・利用者と突き合わせる例：
+
+```sql
+select e.occurred_at at time zone 'Asia/Tokyo' as 日時, e.action,
+       actor.email as 操作者, a.asset_number as 資産番号, a.name as 備品,
+       r.start_date, r.end_date, requester.email as 申請者, e.reason_code
+from koiki_audit_event e
+join lending_reservation r on e.resource_type = 'RESERVATION' and r.reservation_id::text = e.resource_id
+join asset_item a on a.asset_id = r.asset_id
+left join koiki_user actor on actor.user_id::text = e.actor_id
+left join koiki_user requester on requester.user_id = r.requester_id
+where e.event_type = 'LENDING'
+order by e.occurred_at;
+```
+
+備品の操作（`event_type = 'ASSET'`）は、`resource_id`を`asset_item.asset_id`と突き合わせる。
+
+**この整理で足りない点**
+
+業務tableにあるのは最新の値だけである。たとえば備品の名称や保管場所を後から変えると、過去の監査を引いたときに出るのは今の名称になる。
+備品の変更も「変更した」こと（`UPDATE`）は残るが、変更前後の値は残らない。資産番号は登録後に変更できない作りなので、どの個体かは特定できる。
+もし「その時点の値」まで証跡が必要なら、ログではなく、同じtransactionで書く変更履歴table（備品の変更前後の値など）を追加する。
+
 ## 6. データ（アプリ所有table）
 
 Flyway location `db/migration/equipment`、履歴table `equipment_flyway_history`。Framework tableへはmigrationを書かない。
@@ -112,3 +145,4 @@ Flyway location `db/migration/equipment`、履歴table `equipment_flyway_history
 | 延滞・承認のメール通知 | 通知基盤の採否（Frameworkの非同期eventは未採用） |
 | 予約期間の上限（14日）・先日付の上限（90日） | 業務担当 |
 | HIBPへの外部接続の可否 | 情報セキュリティ担当 |
+| 監査で「その時点の値」（変更前後の値）まで残すか、拒否された操作も記録するか | 監査・内部統制の担当 |
