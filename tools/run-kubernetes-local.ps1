@@ -19,12 +19,12 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $clusterContext = 'rancher-desktop'
-$namespace = 'koiki-scaffold-local'
-$image = 'koiki-java-scaffold:k8s-local'
+$namespace = 'equipment-lending-local'
+$image = 'equipment-lending:k8s-local'
 $stateDirectory = Join-Path $root '.koiki/kubernetes-local'
 $secretFile = Join-Path $stateDirectory 'secrets.json'
 $buildFile = Join-Path $stateDirectory 'build.json'
-$jar = Join-Path $root 'target/koiki-java-scaffold.jar'
+$jar = Join-Path $root 'target/equipment-lending.jar'
 $overlay = Join-Path $root 'deploy/kubernetes/overlays/local'
 
 function Invoke-Kube([string[]]$Arguments) {
@@ -47,7 +47,7 @@ function Assert-LocalCluster {
 function Read-LocalSecrets {
     if (-not (Test-Path -LiteralPath $secretFile)) { throw 'Local Kubernetes secrets are missing. Run Prepare; do not regenerate secrets for an existing database.' }
     $values = Get-Content -LiteralPath $secretFile -Raw | ConvertFrom-Json -AsHashtable
-    if ($values.Count -ne 3 -or $values['SCAFFOLD_DB_PASSWORD'] -notmatch '^[a-f0-9]{48}$' -or
+    if ($values.Count -ne 3 -or $values['EQUIPMENT_DB_PASSWORD'] -notmatch '^[a-f0-9]{48}$' -or
         $values['KOIKI_SOURCE_HMAC_KEY_ID'] -ne 'k8s-local-1' -or
         $values['KOIKI_SOURCE_HMAC_KEY'] -notmatch '^[A-Za-z0-9+/]{43}=$') {
         throw 'Invalid local Kubernetes secret file. Values were not printed or changed.'
@@ -56,7 +56,7 @@ function Read-LocalSecrets {
 }
 
 function Get-ClusterSecret {
-    $json = (Invoke-Kube -Arguments @('get', 'secret', 'scaffold-runtime', '--ignore-not-found', '-o', 'json')) -join "`n"
+    $json = (Invoke-Kube -Arguments @('get', 'secret', 'equipment-runtime', '--ignore-not-found', '-o', 'json')) -join "`n"
     if ([string]::IsNullOrWhiteSpace($json)) { return $null }
     return ($json | ConvertFrom-Json)
 }
@@ -64,8 +64,8 @@ function Get-ClusterSecret {
 function Assert-SecretMatches($Values, $Existing) {
     if ($null -eq $Existing) { throw 'The Kubernetes Secret is missing. Run Prepare.' }
     $expected = @{
-        SCAFFOLD_DB_URL = 'jdbc:postgresql://scaffold-db:5432/scaffold'
-        SCAFFOLD_DB_USERNAME = 'scaffold'
+        EQUIPMENT_DB_URL = 'jdbc:postgresql://equipment-db:5432/equipment'
+        EQUIPMENT_DB_USERNAME = 'equipment'
     }
     foreach ($key in $Values.Keys) { $expected[$key] = $Values[$key] }
     foreach ($key in $expected.Keys) {
@@ -85,7 +85,7 @@ function Set-UpSecrets {
             throw 'Cluster Secret or PVC already exists but the local secret file is missing. Recover the original file; nothing was replaced.'
         }
         $values = @{
-            SCAFFOLD_DB_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
+            EQUIPMENT_DB_PASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
             KOIKI_SOURCE_HMAC_KEY_ID = 'k8s-local-1'
             KOIKI_SOURCE_HMAC_KEY = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
         }
@@ -105,12 +105,12 @@ function Set-UpSecrets {
     }
     $data = @{}
     foreach ($key in $values.Keys) { $data[$key] = $values[$key] }
-    $data['SCAFFOLD_DB_URL'] = 'jdbc:postgresql://scaffold-db:5432/scaffold'
-    $data['SCAFFOLD_DB_USERNAME'] = 'scaffold'
+    $data['EQUIPMENT_DB_URL'] = 'jdbc:postgresql://equipment-db:5432/equipment'
+    $data['EQUIPMENT_DB_USERNAME'] = 'equipment'
     # Use stdin, not command arguments, tracked files, or a last-applied annotation.
     $payload = @{
         apiVersion = 'v1'; kind = 'Secret'; type = 'Opaque'
-        metadata = @{ name = 'scaffold-runtime'; namespace = $namespace }
+        metadata = @{ name = 'equipment-runtime'; namespace = $namespace }
         stringData = $data
     } | ConvertTo-Json -Depth 5 -Compress
     $payload | & kubectl --context $clusterContext --namespace $namespace create -f -
@@ -138,7 +138,7 @@ function Assert-FreePort([int]$Port) {
 
 function Assert-NoComposeOrJar {
     # Switching execution modes is explicit. Do not stop or modify another environment here.
-    $running = & docker ps --filter 'label=com.docker.compose.project=koiki-java-scaffold' --format '{{.Names}}'
+    $running = & docker ps --filter 'label=com.docker.compose.project=equipment-lending' --format '{{.Names}}'
     if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect Docker containers. Check Rancher Desktop before switching modes.' }
     if ($running) { throw 'JAR/Compose and Kubernetes must not run together. Stop the JAR and Compose app/DB first; no containers were stopped by this script.' }
     Assert-FreePort 8080
@@ -146,7 +146,7 @@ function Assert-NoComposeOrJar {
 
 function Register-Admin {
     Assert-Prepared
-    Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/scaffold-db', '--timeout=180s')
+    Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/equipment-db', '--timeout=180s')
     Assert-FreePort 15432
     $email = Read-Host 'Initial Kubernetes administrator email (separate database from Compose)'
     $password = Read-Host 'Password (15-128 characters, at most 72 UTF-8 bytes)' -AsSecureString
@@ -167,7 +167,7 @@ function Register-Admin {
         $forward.StartInfo.RedirectStandardOutput = $true
         $forward.StartInfo.RedirectStandardError = $true
         foreach ($argument in @('--context', $clusterContext, '--namespace', $namespace, 'port-forward',
-            '--address=127.0.0.1', 'service/scaffold-db', '15432:5432', '--pod-running-timeout=30s')) {
+            '--address=127.0.0.1', 'service/equipment-db', '15432:5432', '--pod-running-timeout=30s')) {
             $forward.StartInfo.ArgumentList.Add($argument)
         }
         $null = $forward.Start()
@@ -190,10 +190,10 @@ function Register-Admin {
         $java.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
         $java.StartInfo.StandardErrorEncoding = [Text.UTF8Encoding]::new($false)
         foreach ($key in $values.Keys) { $java.StartInfo.Environment[$key] = $values[$key] }
-        $java.StartInfo.Environment['SPRING_DATASOURCE_PASSWORD'] = $values['SCAFFOLD_DB_PASSWORD']
+        $java.StartInfo.Environment['SPRING_DATASOURCE_PASSWORD'] = $values['EQUIPMENT_DB_PASSWORD']
         foreach ($argument in @('-jar', $jar, '--spring.main.web-application-type=none',
-            '--spring.profiles.active=local-bootstrap', '--scaffold.bootstrap-admin.enabled=true',
-            '--spring.datasource.url=jdbc:postgresql://127.0.0.1:15432/scaffold', '--spring.datasource.username=scaffold')) {
+            '--spring.profiles.active=local-bootstrap', '--equipment.bootstrap-admin.enabled=true',
+            '--spring.datasource.url=jdbc:postgresql://127.0.0.1:15432/equipment', '--spring.datasource.username=equipment')) {
             $java.StartInfo.ArgumentList.Add($argument)
         }
         $null = $java.Start()
@@ -233,7 +233,7 @@ try {
     if ($Action -notin @('Stop', 'Status')) { Assert-NoComposeOrJar }
     switch ($Action) {
         'Prepare' {
-            $deployment = (Invoke-Kube -Arguments @('get', 'deployment', 'scaffold', '--ignore-not-found', '-o', 'json')) -join "`n"
+            $deployment = (Invoke-Kube -Arguments @('get', 'deployment', 'equipment-lending', '--ignore-not-found', '-o', 'json')) -join "`n"
             if ($deployment -and ($deployment | ConvertFrom-Json).spec.replicas -gt 0) {
                 throw 'Stop the Kubernetes app before Prepare. The running app was not changed.'
             }
@@ -253,7 +253,7 @@ try {
             Invoke-Kube -Arguments @('apply', '-f', (Join-Path $overlay 'namespace.yaml'))
             Set-UpSecrets
             Invoke-Kube -Arguments @('apply', '-k', $overlay)
-            Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/scaffold-db', '--timeout=180s')
+            Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/equipment-db', '--timeout=180s')
             @{
                 jarSha256 = (Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash
                 dockerfileSha256 = (Get-FileHash -LiteralPath (Join-Path $root 'Dockerfile') -Algorithm SHA256).Hash
@@ -264,22 +264,22 @@ try {
         'CreateAdmin' { Register-Admin }
         'Start' {
             Assert-Prepared
-            Invoke-Kube -Arguments @('scale', 'statefulset/scaffold-db', '--replicas=1')
-            Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/scaffold-db', '--timeout=180s')
-            Invoke-Kube -Arguments @('scale', 'deployment/scaffold', '--replicas=1')
-            Invoke-Kube -Arguments @('rollout', 'status', 'deployment/scaffold', '--timeout=360s')
+            Invoke-Kube -Arguments @('scale', 'statefulset/equipment-db', '--replicas=1')
+            Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/equipment-db', '--timeout=180s')
+            Invoke-Kube -Arguments @('scale', 'deployment/equipment-lending', '--replicas=1')
+            Invoke-Kube -Arguments @('rollout', 'status', 'deployment/equipment-lending', '--timeout=360s')
             Write-Host 'Kubernetes app ready. Run -Action Forward for http://127.0.0.1:18080/.'
         }
         'Forward' {
             Assert-FreePort 18080
             Write-Host 'Keep this terminal open: http://127.0.0.1:18080/ . Ctrl+C stops forwarding only.'
-            Invoke-Kube -Arguments @('port-forward', '--address=127.0.0.1', 'service/scaffold', '18080:8080')
+            Invoke-Kube -Arguments @('port-forward', '--address=127.0.0.1', 'service/equipment-lending', '18080:8080')
         }
         'Stop' {
-            Invoke-Kube -Arguments @('scale', 'deployment/scaffold', '--replicas=0')
-            Invoke-Kube -Arguments @('rollout', 'status', 'deployment/scaffold', '--timeout=90s')
-            Invoke-Kube -Arguments @('scale', 'statefulset/scaffold-db', '--replicas=0')
-            Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/scaffold-db', '--timeout=90s')
+            Invoke-Kube -Arguments @('scale', 'deployment/equipment-lending', '--replicas=0')
+            Invoke-Kube -Arguments @('rollout', 'status', 'deployment/equipment-lending', '--timeout=90s')
+            Invoke-Kube -Arguments @('scale', 'statefulset/equipment-db', '--replicas=0')
+            Invoke-Kube -Arguments @('rollout', 'status', 'statefulset/equipment-db', '--timeout=90s')
             Write-Host 'Kubernetes app and DB stopped. PVC and Secret are retained. Close any Forward terminal with Ctrl+C.'
         }
         'Status' { Invoke-Kube -Arguments @('get', 'deployment,statefulset,pod,service,pvc') }

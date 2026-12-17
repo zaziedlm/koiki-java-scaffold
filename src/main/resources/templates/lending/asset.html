@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{koiki/fragments :: head('備品の予約状況 - 備品貸出管理')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main th:with="asset=${availability.asset}">
+  <h1><span th:text="${asset.assetNumber}">PC-0001</span> <span th:text="${asset.name}">ノートPC</span></h1>
+  <div th:replace="~{layout :: messages}"></div>
+  <dl class="detail">
+    <dt>本日</dt><dd><span class="badge" th:classappend="${asset.todayStatus}" th:text="${asset.todayLabel}">本日貸出可</span></dd>
+    <dt>分類</dt><dd th:text="${asset.category}">ノートPC</dd>
+    <dt>保管場所</dt><dd th:text="${asset.location}">本社3F</dd>
+  </dl>
+
+  <section>
+    <h2>予約状況</h2>
+    <table>
+      <thead><tr><th class="nowrap">期間</th><th>状態</th><th>申請者</th></tr></thead>
+      <tbody>
+        <tr th:each="s : ${availability.schedule}">
+          <td data-label="期間" class="nowrap" th:text="|${s.startDate} 〜 ${s.endDate}|">2026-12-01 〜 2026-12-03</td>
+          <td data-label="状態"><span class="badge" th:classappend="${s.overdue ? 'overdue' : s.status}" th:text="${s.statusLabel}">承認済み</span></td>
+          <td data-label="申請者">
+            <a th:if="${s.requesterEmail != null}" th:href="@{/lending/reservations/{id}(id=${s.reservationId})}" th:text="${s.mine ? '自分' : s.requesterEmail}">自分</a>
+            <span th:if="${s.requesterEmail == null}" class="muted">—</span>
+          </td>
+        </tr>
+        <tr th:if="${availability.schedule.empty}"><td colspan="3" class="muted">予約はありません。</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section th:if="${asset.active and nav.canRequest}">
+    <h2>予約を申請する</h2>
+    <p class="muted">期間は最長14日、開始日は90日先まで指定できます。承認後、開始日から終了日までの間に受け取ってください。</p>
+    <form method="post" th:action="@{/lending/assets/{id}/reservations(id=${asset.assetId})}" th:object="${form}" novalidate>
+      <label for="startDate">開始日</label>
+      <input id="startDate" type="date" th:field="*{startDate}" required>
+      <p class="field-error" th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}"></p>
+      <label for="endDate">終了日</label>
+      <input id="endDate" type="date" th:field="*{endDate}" required>
+      <p class="field-error" th:if="${#fields.hasErrors('endDate')}" th:errors="*{endDate}"></p>
+      <label for="purpose">利用目的</label>
+      <input id="purpose" th:field="*{purpose}" maxlength="200" required>
+      <p class="field-error" th:if="${#fields.hasErrors('purpose')}" th:errors="*{purpose}"></p>
+      <div class="form-actions"><button type="submit" class="primary">申請する</button></div>
+    </form>
+  </section>
+  <p th:unless="${asset.active}" class="muted">この備品は貸出を終了しています。</p>
+
+  <p><a th:href="@{/lending/assets}">一覧へ戻る</a></p>
+</main>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# koiki-java-scaffold Agent Guidance
+# equipment-lending Agent Guidance
 
 KOIKI-JavaWeb-FW（Framework）を採用するSpring MVCアプリケーションの土台repositoryです。
 
@@ -12,7 +12,7 @@ KOIKI-JavaWeb-FW（Framework）を採用するSpring MVCアプリケーション
 ## Frameworkの使い方
 
 - `org.koikifw.*.internal`、FrameworkのJPA Entity／Repositoryを参照しません。Starter、Public API（例：`IdentityQuery`、`FrameworkPrincipal`）を使います。
-- Framework migrationのSQLをcopyしません。アプリのmigrationは`db/migration/scaffold`に置きます。
+- Framework migrationのSQLをcopyしません。アプリのmigrationは`db/migration/equipment`に置きます。
 - `SecurityFilterChain`は対象routeを明示し、KOIKI fallback（未一致routeを拒否）より高い優先順位にします。CSRFと標準Security Headerを無効化しません。
 - secret（DB password、HMAC key等）をsource・log・testの共有値に置きません。test用の値はtest内に閉じます。
 - Referenceアプリの業務class・migration・seed・demo userをcopyしません。参照して設計を学ぶことは構いません。

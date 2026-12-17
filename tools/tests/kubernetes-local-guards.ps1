@@ -12,7 +12,7 @@ foreach ($definition in $tree.FindAll({ param($node) $node -is [System.Managemen
     . ([scriptblock]::Create($definition.Extent.Text))
 }
 $clusterContext = 'rancher-desktop'
-$namespace = 'koiki-scaffold-local'
+$namespace = 'equipment-lending-local'
 $script:server = 'https://127.0.0.1:6443'
 $script:version = 'v1.37.2+k3s1'
 $script:clusterFailure = $false
@@ -24,7 +24,7 @@ $script:passed = 0
 function kubectl {
     $global:LASTEXITCODE = 0
     if ($args[0] -ne '--context' -or $args[1] -ne 'rancher-desktop' -or
-        $args[2] -ne '--namespace' -or $args[3] -ne 'koiki-scaffold-local') {
+        $args[2] -ne '--namespace' -or $args[3] -ne 'equipment-lending-local') {
         throw 'A kubectl call lost the explicit context or namespace.'
     }
     if ($script:clusterFailure) { $global:LASTEXITCODE = 1; return }
@@ -37,7 +37,7 @@ function kubectl {
 }
 function docker {
     $global:LASTEXITCODE = if ($script:dockerFailure) { 1 } else { 0 }
-    if ($args[0] -ne 'ps' -or $args[2] -ne 'label=com.docker.compose.project=koiki-java-scaffold') {
+    if ($args[0] -ne 'ps' -or $args[2] -ne 'label=com.docker.compose.project=equipment-lending') {
         throw 'Unexpected Docker call in offline tests.'
     }
     if ($script:runningCompose) { 'compose-db-fixture' }
@@ -82,17 +82,17 @@ Check-Passes 'stopped Compose checks the JAR port' {
 }
 
 # Fixture values remain inside this offline test; no real secret files or cluster objects are used.
-$values = @{ SCAFFOLD_DB_PASSWORD = 'fixture-only'; KOIKI_SOURCE_HMAC_KEY_ID = 'fixture-id'; KOIKI_SOURCE_HMAC_KEY = 'fixture-key' }
+$values = @{ EQUIPMENT_DB_PASSWORD = 'fixture-only'; KOIKI_SOURCE_HMAC_KEY_ID = 'fixture-id'; KOIKI_SOURCE_HMAC_KEY = 'fixture-key' }
 $data = @{}
 foreach ($key in $values.Keys) { $data[$key] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($values[$key])) }
-$data['SCAFFOLD_DB_URL'] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('jdbc:postgresql://scaffold-db:5432/scaffold'))
-$data['SCAFFOLD_DB_USERNAME'] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('scaffold'))
+$data['EQUIPMENT_DB_URL'] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('jdbc:postgresql://equipment-db:5432/equipment'))
+$data['EQUIPMENT_DB_USERNAME'] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('equipment'))
 $existing = [pscustomobject]@{ data = [pscustomobject]$data }
 Check-Passes 'matching credentials and DB target accepted' { Assert-SecretMatches $values $existing }
 Check-Rejected 'missing Secret rejected' { Assert-SecretMatches $values $null } 'Secret is missing'
-$existing.data.SCAFFOLD_DB_PASSWORD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('different-fixture'))
+$existing.data.EQUIPMENT_DB_PASSWORD = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('different-fixture'))
 Check-Rejected 'credential mismatch rejected' { Assert-SecretMatches $values $existing } 'differ'
-$existing.data.SCAFFOLD_DB_PASSWORD = $data['SCAFFOLD_DB_PASSWORD']
-$existing.data.SCAFFOLD_DB_URL = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('jdbc:postgresql://wrong-db:5432/scaffold'))
+$existing.data.EQUIPMENT_DB_PASSWORD = $data['EQUIPMENT_DB_PASSWORD']
+$existing.data.EQUIPMENT_DB_URL = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('jdbc:postgresql://wrong-db:5432/equipment'))
 Check-Rejected 'DB target mismatch rejected' { Assert-SecretMatches $values $existing } 'differ'
 Write-Host "Offline checks: $script:passed passed. No cluster or container changes were made."

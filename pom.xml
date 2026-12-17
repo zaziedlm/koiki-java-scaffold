@@ -17,11 +17,11 @@
     <relativePath/>
   </parent>
 
-  <groupId>com.example.scaffold</groupId>
-  <artifactId>koiki-java-scaffold</artifactId>
+  <groupId>com.example.equipment</groupId>
+  <artifactId>equipment-lending</artifactId>
   <version>0.1.0-SNAPSHOT</version>
-  <name>KOIKI Java Scaffold</name>
-  <description>Starting point for a Spring MVC application built on KOIKI-JavaWeb-FW.</description>
+  <name>Equipment Lending</name>
+  <description>備品貸出管理: equipment ledger, reservation approval, lending and return on KOIKI-JavaWeb-FW.</description>
 
   <dependencies>
     <dependency>

@@ -5,7 +5,7 @@ ARG JAVA_RUNTIME_IMAGE=eclipse-temurin:21-jre-noble@sha256:0eda5830ed7b669abc246
 
 FROM ${JAVA_RUNTIME_IMAGE} AS extractor
 WORKDIR /builder
-COPY target/koiki-java-scaffold.jar app.jar
+COPY target/equipment-lending.jar app.jar
 RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
 
 FROM ${JAVA_RUNTIME_IMAGE} AS runtime

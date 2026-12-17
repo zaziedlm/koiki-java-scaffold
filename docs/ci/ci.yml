@@ -35,4 +35,4 @@ jobs:
         run: ./mvnw --batch-mode --no-transfer-progress verify
 
       - name: Build container image
-        run: docker build --tag koiki-java-scaffold:ci .
+        run: docker build --tag equipment-lending:ci .

@@ -7,6 +7,7 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Prepare', 'CreateAdmin', 'Start', 'StartContainer', 'StopContainer')][string]$Action,
     [string]$Email,
+    [string]$DisplayName,
     [string]$LocalRepository,
     [string]$ConfigurationFile,
     [Security.SecureString]$Password
@@ -22,7 +23,7 @@ try {
         if ($Action -ne 'Prepare') { throw 'Run -Action Prepare first.' }
         $dbPassword = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)).ToLowerInvariant()
         $hmac = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-        $content = "SCAFFOLD_DB_PASSWORD=$dbPassword`nKOIKI_SOURCE_HMAC_KEY_ID=local-dev-1`nKOIKI_SOURCE_HMAC_KEY=$hmac`n"
+        $content = "EQUIPMENT_DB_PASSWORD=$dbPassword`nKOIKI_SOURCE_HMAC_KEY_ID=local-dev-1`nKOIKI_SOURCE_HMAC_KEY=$hmac`n"
         # CreateNew refuses to overwrite a file created concurrently.
         $file = [IO.FileStream]::new($envFile, [IO.FileMode]::CreateNew)
         try {
@@ -33,18 +34,21 @@ try {
         Write-Host 'Created git-ignored .env with random local database and HMAC secrets.'
     }
     # Read data only; never execute .env as shell/PowerShell code.
-    $allowed = @('SCAFFOLD_DB_PASSWORD', 'KOIKI_SOURCE_HMAC_KEY_ID', 'KOIKI_SOURCE_HMAC_KEY',
-                 'SCAFFOLD_DB_URL', 'SCAFFOLD_DB_USERNAME')
+    $allowed = @('EQUIPMENT_DB_PASSWORD', 'KOIKI_SOURCE_HMAC_KEY_ID', 'KOIKI_SOURCE_HMAC_KEY',
+                 'EQUIPMENT_DB_URL', 'EQUIPMENT_DB_USERNAME')
     foreach ($line in Get-Content -LiteralPath $envFile) {
         if ($line -match '^\s*(#.*)?$') { continue }
         if ($line -notmatch '^([A-Z][A-Z0-9_]*)=(.*)$') { throw 'Unsupported .env syntax. Use KEY=value.' }
         $name = $Matches[1]; $value = $Matches[2].Trim()
+        if ($name -like 'SCAFFOLD_DB_*') {
+            throw "The .env file is from the scaffold era: rename $name to EQUIPMENT_DB_$($name.Substring(12)), or delete .env so Prepare generates a new one."
+        }
         if ($name -notin $allowed) { throw "Unsupported .env key: $name" }
         if ($value.Length -ge 2 -and (($value.StartsWith('"') -and $value.EndsWith('"')) -or
             ($value.StartsWith("'") -and $value.EndsWith("'")))) { $value = $value.Substring(1, $value.Length - 2) }
         [Environment]::SetEnvironmentVariable($name, $value, 'Process')
     }
-    foreach ($name in @('SCAFFOLD_DB_PASSWORD', 'KOIKI_SOURCE_HMAC_KEY_ID', 'KOIKI_SOURCE_HMAC_KEY')) {
+    foreach ($name in @('EQUIPMENT_DB_PASSWORD', 'KOIKI_SOURCE_HMAC_KEY_ID', 'KOIKI_SOURCE_HMAC_KEY')) {
         if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) { throw "Set $name in .env." }
     }
     if ($Action -eq 'Prepare') {
@@ -68,7 +72,7 @@ try {
         Write-Host 'Application container stopped. PostgreSQL and its data are retained.'
         return
     }
-    $jar = Join-Path $root 'target/koiki-java-scaffold.jar'
+    $jar = Join-Path $root 'target/equipment-lending.jar'
     if (-not (Test-Path -LiteralPath $jar)) { throw 'Run -Action Prepare to build the application JAR.' }
     if ($Action -eq 'StartContainer') {
         $runningApp = & docker compose --profile app ps --status running -q app
@@ -108,6 +112,8 @@ try {
         return
     }
     if (-not $Email) { $Email = Read-Host 'Initial administrator email' }
+    if (-not $DisplayName) { $DisplayName = Read-Host 'Display name (press Enter for the default)' }
+    if ($DisplayName -match '[\r\n]') { throw 'The display name must be a single line.' }
     if (-not $Password) {
         $Password = Read-Host 'Initial administrator password (15-128 characters, at most 72 UTF-8 bytes)' -AsSecureString
         $confirmation = Read-Host 'Confirm password' -AsSecureString
@@ -127,7 +133,7 @@ try {
     $info.RedirectStandardInput = $true
     $info.StandardInputEncoding = [Text.UTF8Encoding]::new($false)
     foreach ($argument in @('-jar', $jar, '--spring.main.web-application-type=none',
-            '--spring.profiles.active=local-bootstrap', '--scaffold.bootstrap-admin.enabled=true')) {
+            '--spring.profiles.active=local-bootstrap', '--equipment.bootstrap-admin.enabled=true')) {
         $info.ArgumentList.Add($argument)
     }
     $process = [Diagnostics.Process]::new()
@@ -137,6 +143,7 @@ try {
         $null = $process.Start()
         $process.StandardInput.WriteLine($Email)
         $process.StandardInput.WriteLine([Runtime.InteropServices.Marshal]::PtrToStringUni($pointer))
+        $process.StandardInput.WriteLine($DisplayName)
         $process.StandardInput.Close()
         $process.WaitForExit()
         if ($process.ExitCode -ne 0) { throw 'Initial registration failed. Existing users/passwords were not replaced.' }

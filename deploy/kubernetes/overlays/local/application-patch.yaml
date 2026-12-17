@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: scaffold
+  name: equipment-lending
 spec:
   # Prepare starts only the DB. Start explicitly scales the app to one replica.
   replicas: 0

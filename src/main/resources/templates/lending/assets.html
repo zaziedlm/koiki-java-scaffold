@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{koiki/fragments :: head('備品を探す - 備品貸出管理')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+  <h1>備品を探す</h1>
+  <div th:replace="~{layout :: messages}"></div>
+  <form method="get" th:action="@{/lending/assets}" class="filters" role="search"
+        th:attr="hx-get=@{/lending/assets}" hx-target="#results" hx-select="#results"
+        hx-swap="outerHTML" hx-push-url="true" hx-trigger="submit, change from:select">
+    <div><label for="q">資産番号・名称・保管場所</label><input id="q" name="q" th:value="${q}"></div>
+    <div><label for="category">分類</label>
+      <select id="category" name="category">
+        <option value="">すべて</option>
+        <option th:each="c : ${categories}" th:value="${c}" th:text="${c}" th:selected="${c == category}">ノートPC</option>
+      </select>
+    </div>
+    <button type="submit">検索</button>
+    <span class="htmx-indicator muted">検索中…</span>
+  </form>
+  <div id="results">
+    <table>
+      <thead><tr><th class="nowrap">資産番号</th><th>名称</th><th>分類</th><th>保管場所</th><th>本日</th></tr></thead>
+      <tbody>
+        <tr th:each="a : ${assets.content}">
+          <td data-label="資産番号" class="nowrap"><a th:href="@{/lending/assets/{id}(id=${a.assetId})}" th:text="${a.assetNumber}">PC-0001</a></td>
+          <td data-label="名称" th:text="${a.name}">ノートPC</td>
+          <td data-label="分類" th:text="${a.category}">ノートPC</td>
+          <td data-label="保管場所" th:text="${a.location}">本社3F</td>
+          <td data-label="本日"><span class="badge" th:classappend="${a.todayStatus}" th:text="${a.todayLabel}">本日貸出可</span></td>
+        </tr>
+        <tr th:if="${assets.empty}"><td colspan="5" class="muted">該当する備品はありません。</td></tr>
+      </tbody>
+    </table>
+    <nav th:replace="~{layout :: pager(${assets}, ${'/lending/assets?q=' + q + '&category=' + category})}"></nav>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{koiki/fragments :: head('備品の詳細 - 備品貸出管理')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+  <h1><span th:text="${asset.assetNumber}">PC-0001</span> <span th:text="${asset.name}">ノートPC</span></h1>
+  <div th:replace="~{layout :: messages}"></div>
+  <dl class="detail">
+    <dt>状態</dt><dd><span class="badge" th:classappend="${asset.retired ? 'RETIRED' : ''}" th:text="${asset.retired ? '廃棄済み' : '使用中'}">使用中</span>
+      <span th:if="${asset.retiredAt}" class="muted" th:text="|（${#temporals.format(asset.retiredAt, 'yyyy-MM-dd HH:mm')}）|"></span></dd>
+    <dt>分類</dt><dd th:text="${asset.categoryLabel}">ノートPC</dd>
+    <dt>保管場所</dt><dd th:text="${asset.location}">本社3F</dd>
+    <dt>備考</dt><dd th:text="${asset.note} ?: '—'" style="white-space: pre-wrap">—</dd>
+    <dt>登録日時</dt><dd th:text="${#temporals.format(asset.registeredAt, 'yyyy-MM-dd HH:mm')}">2026-12-01</dd>
+    <dt>更新日時</dt><dd th:text="${#temporals.format(asset.updatedAt, 'yyyy-MM-dd HH:mm')}">2026-12-01</dd>
+  </dl>
+
+  <section th:unless="${asset.retired}">
+    <h2>情報の変更</h2>
+    <form method="post" th:action="@{/assets/{id}(id=${asset.assetId})}" th:object="${form}" novalidate style="border: 0; padding: 0">
+      <input type="hidden" th:field="*{version}">
+      <input type="hidden" th:field="*{assetNumber}">
+      <th:block th:replace="~{asset/fields :: fields}"></th:block>
+      <div class="form-actions"><button type="submit" class="primary">変更を保存する</button></div>
+    </form>
+  </section>
+
+  <section th:unless="${asset.retired}">
+    <h2>廃棄</h2>
+    <p class="muted">廃棄すると貸出できなくなり、申請中・承認済みの予約は自動で取り消されます。貸出中の場合は廃棄できません。</p>
+    <form method="post" th:action="@{/assets/{id}/retire(id=${asset.assetId})}"
+          onsubmit="return confirm('この備品を廃棄済みにします。よろしいですか？');">
+      <input type="hidden" name="version" th:value="${asset.version}">
+      <button type="submit" class="danger">廃棄済みにする</button>
+    </form>
+  </section>
+
+  <p><a th:href="@{/assets}">一覧へ戻る</a></p>
+</main>
+</body>
+</html>

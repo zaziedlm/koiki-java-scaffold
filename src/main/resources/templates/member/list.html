@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{koiki/fragments :: head('利用者管理 - 備品貸出管理')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+  <h1>利用者管理</h1>
+  <div th:replace="~{layout :: messages}"></div>
+  <form method="get" th:action="@{/members}" class="filters" role="search">
+    <div><label for="q">表示名・メールアドレス</label><input id="q" name="q" th:value="${q}"></div>
+    <button type="submit">検索</button>
+    <a th:href="@{/members/new}">利用者を登録</a>
+  </form>
+  <table>
+    <thead><tr><th>表示名</th><th>メールアドレス</th><th>ロール</th><th>状態</th></tr></thead>
+    <tbody>
+      <tr th:each="m : ${members.content}">
+        <td data-label="表示名"><a th:href="@{/members/{id}(id=${m.userId})}" th:text="${m.displayName}">山田</a></td>
+        <td data-label="メールアドレス" th:text="${m.email}">a@example.com</td>
+        <td data-label="ロール" th:text="${#strings.listJoin(m.roleLabels, '、')}">利用者</td>
+        <td data-label="状態"><span class="badge" th:classappend="${m.status}"
+            th:text="${m.status == 'ACTIVE' ? '有効' : (m.status == 'DISABLED' ? '無効' : '不明')}">有効</span></td>
+      </tr>
+      <tr th:if="${members.empty}"><td colspan="4" class="muted">該当する利用者はいません。</td></tr>
+    </tbody>
+  </table>
+  <nav th:replace="~{layout :: pager(${members}, ${'/members?q=' + q})}"></nav>
+</main>
+</body>
+</html>

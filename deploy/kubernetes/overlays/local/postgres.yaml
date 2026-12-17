@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: scaffold-db
+  name: equipment-db
 spec:
   clusterIP: None
   selector:
-    app.kubernetes.io/name: scaffold-db
+    app.kubernetes.io/name: equipment-db
   ports:
     - name: postgres
       port: 5432
@@ -14,17 +14,17 @@ spec:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: scaffold-db
+  name: equipment-db
 spec:
-  serviceName: scaffold-db
+  serviceName: equipment-db
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: scaffold-db
+      app.kubernetes.io/name: equipment-db
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: scaffold-db
+        app.kubernetes.io/name: equipment-db
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
@@ -33,14 +33,14 @@ spec:
           image: postgres:17-alpine
           env:
             - name: POSTGRES_DB
-              value: scaffold
+              value: equipment
             - name: POSTGRES_USER
-              value: scaffold
+              value: equipment
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: scaffold-runtime
-                  key: SCAFFOLD_DB_PASSWORD
+                  name: equipment-runtime
+                  key: EQUIPMENT_DB_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
           ports:
@@ -55,7 +55,7 @@ spec:
               memory: 512Mi
           readinessProbe:
             exec:
-              command: [pg_isready, -h, "127.0.0.1", -U, scaffold, -d, scaffold]
+              command: [pg_isready, -h, "127.0.0.1", -U, equipment, -d, equipment]
             periodSeconds: 5
             timeoutSeconds: 3
           volumeMounts:

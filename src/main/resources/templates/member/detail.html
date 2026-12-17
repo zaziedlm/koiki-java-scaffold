@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{koiki/fragments :: head('利用者の詳細 - 備品貸出管理')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+  <h1 th:text="${member.displayName}">山田 太郎</h1>
+  <div th:replace="~{layout :: messages}"></div>
+  <dl class="detail">
+    <dt>メールアドレス</dt><dd th:text="${member.email}">a@example.com</dd>
+    <dt>状態</dt><dd><span class="badge" th:classappend="${member.status}" th:text="${member.status == 'ACTIVE' ? '有効' : '無効'}">有効</span></dd>
+    <dt>ロール</dt><dd th:text="${member.roleLabels.empty ? 'なし' : #strings.listJoin(member.roleLabels, '、')}">利用者</dd>
+    <dt>登録日時</dt><dd th:text="${#temporals.format(member.registeredAt, 'yyyy-MM-dd HH:mm')}">2026-12-01</dd>
+  </dl>
+
+  <section>
+    <h2>表示名</h2>
+    <form method="post" th:action="@{/members/{id}/rename(id=${member.userId})}" class="inline-form">
+      <input type="hidden" name="version" th:value="${member.profileVersion}">
+      <div><label for="displayName">表示名</label><input id="displayName" name="displayName" th:value="${member.displayName}" required maxlength="100"></div>
+      <button type="submit">変更する</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>ロール</h2>
+    <p class="muted">変更すると、対象の利用者はログアウトされ、再ログインが必要になります。<span th:if="${member.self}">自分自身の管理者ロールは外せません。</span></p>
+    <form method="post" th:action="@{/members/{id}/roles(id=${member.userId})}">
+      <input type="hidden" name="version" th:value="${member.identityVersion}">
+      <label th:each="r : ${roles}" style="font-weight: normal">
+        <input type="checkbox" name="roles" th:value="${r.code}" th:checked="${member.roleCodes.contains(r.code)}">
+        <span th:text="${r.label}">利用者</span>
+        <span class="muted" th:text="|（${#strings.listJoin(r.permissions, ', ')}）|"></span>
+      </label>
+      <div class="form-actions"><button type="submit">ロールを保存する</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>パスワードの再設定</h2>
+    <form method="post" th:action="@{/members/{id}/password(id=${member.userId})}" th:object="${passwordForm}" novalidate>
+      <input type="hidden" th:field="*{version}">
+      <label for="password">新しいパスワード（15〜128文字）</label>
+      <input id="password" type="password" th:field="*{password}" required autocomplete="new-password">
+      <p class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+      <label for="confirmPassword">新しいパスワード（確認）</label>
+      <input id="confirmPassword" type="password" th:field="*{confirmPassword}" required autocomplete="new-password">
+      <p class="field-error" th:if="${#fields.hasErrors('passwordConfirmed')}" th:errors="*{passwordConfirmed}"></p>
+      <div class="form-actions"><button type="submit">再設定する</button><span class="muted">ログインのロックも解除されます。</span></div>
+    </form>
+  </section>
+
+  <section th:unless="${member.self}">
+    <h2>利用の停止・再開</h2>
+    <form method="post" th:action="@{/members/{id}/status(id=${member.userId})}">
+      <input type="hidden" name="version" th:value="${member.identityVersion}">
+      <input type="hidden" name="active" th:value="${member.status != 'ACTIVE'}">
+      <button type="submit" th:class="${member.status == 'ACTIVE' ? 'danger' : ''}"
+              th:text="${member.status == 'ACTIVE' ? 'この利用者を無効にする' : 'この利用者を有効にする'}">無効にする</button>
+      <span class="muted" th:if="${member.status == 'ACTIVE'}">無効にするとログイン中のセッションも終了します。</span>
+    </form>
+  </section>
+
+  <p><a th:href="@{/members}">一覧へ戻る</a></p>
+</main>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# koiki-java-scaffold Claude Code Guidance
+# equipment-lending Claude Code Guidance
 
 Repository共通の指示は`AGENTS.md`に従う。
 
