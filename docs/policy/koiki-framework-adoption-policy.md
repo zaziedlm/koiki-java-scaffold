@@ -398,9 +398,42 @@ Kubernetesでのlogout・logout後の再アクセス、Cookie属性、DB Session
 異常系guardの実クラスタ確認は今回の確認結果に含めない。EKS／AWS実接続・本番運用は対象外。
 メール・password・Cookie値・Secret内容は記録しない。
 
+### 7.9 業務アプリ「備品貸出管理」の実装（2026-12-17〜18、Claude cloud session）
+
+Owner判断により、本repositoryの土台を業務アプリ（備品・貸出管理）へ発展させた。決定事項：
+
+| 項目 | 決定 |
+| --- | --- |
+| 業務フロー | 予約→承認→貸出→返却（承認あり） |
+| ロール | 管理者（`APP_ADMIN`）・備品担当（`EQUIPMENT_STAFF`）・利用者（`EQUIPMENT_USER`） |
+| 管理単位 | 1台ずつの個体管理（資産番号） |
+| 名前 | `com.example.equipment`／`equipment-lending`へ一括置換（DB名・user、Flyway location／履歴table、image、k8s資源名を含む） |
+
+Framework規約への適合：
+
+- module`member`（SIMPLE）・`asset`（SIMPLE）・`lending`（RICH）を`@KoikiModule`で宣言し、`businessModuleRules`と`frameworkOwnershipRules`のArchUnit testを通す。
+- module間連携はdomain event（`asset`→`lending`）だけとし、Reference限定とされる`contract`経由の参照は使わない。
+  廃棄eventは同期`@EventListener`で受け、貸出中なら例外で拒否（veto）する。
+- 利用者管理は`IdentityAdministration`／`IdentityQuery`の公開APIだけを使い、Frameworkの`internal`・Entity・Repositoryを参照しない。
+  `IdentityAdministration`の有効化に必要な`CompromisedPasswordChecker`は既定でHave I Been Pwnedを使う。
+  外部接続できない検証環境向けに`equipment.password-check.mode=offline`（同梱の短い拒否リスト、WARN log）を用意した。
+- ロール・permissionの初期作成は、`IdentityAdministration`が認証済みactorとroleの版を必要とするため、ローカル初回登録（CreateAdmin）のJDBC処理で行う。
+  既存ユーザー・ロールがあれば何も変更しない方針は§7.5のまま。
+- KOIKIのstarterが自身のEntityを`@EntityScan`するとBoot既定の走査が置き換わるため、アプリのEntityを`@EntityScan`で明示した。
+- SecurityFilterChainは業務routeを列挙し、permissionごとに認可する。CSRF・標準headerは既定のまま。
+
+| 確認 | 結果・根拠 |
+| --- | --- |
+| verify | cloud sessionで`./mvnw verify`・Prepareとも成功。test38件（ArchUnit2、単体8〈予約Domain7・表示時刻1〉、結合・画面27、Cookie1） |
+| 実browser | Playwrightで21項目を確認（利用者登録、備品登録、htmx検索、申請・承認・貸出・返却、廃棄の拒否と自動取消、403、logout） |
+| 検証で見つけて直した点 | 却下理由の不備時に状態が先に変わる不具合（単体testで検出）、表示時刻がサーバtime zoneになる不具合（画面確認で検出。業務time zone`Asia/Tokyo`で表示） |
+
+Kubernetes・Windowsローカル・コンテナ方式での再確認は今回行っていない（§7.7・§7.8はScaffold時点の記録）。
+メール・password・Cookie値・Secret内容は記録しない。
+
 ## 8. 次の手順（案）
 
-1. **初回ユーザー**：ローカル開発は§7.5のCreateAdminで登録・起動できる。本番のbootstrap・追加ユーザー管理・password回復は別途案件判断。
+1. **初回ユーザー**：ローカル開発は§7.5のCreateAdminで登録・起動できる。追加ユーザー管理は§7.9で画面化した。本番のbootstrapと利用者自身のpassword回復は別途案件判断。
 2. **container imageの取得元**：Docker Hubの匿名pull制限を考慮し、案件・CIでmirror（ECR Public、社内registry等）を使うかを決める。`Dockerfile`の`JAVA_RUNTIME_IMAGE`は同じdigestでの差し替えを想定している。
 3. **Claude cloud用の個人環境**：setup scriptで取得wrapperの実行とDocker daemonの起動を行い、新しいsessionで自動準備を確認する。
 4. **方式②**：社内GHEのhost、CI用読取資格情報の形態、持ち込み時の配布元の書換え手順を、方式①のwrapper（`-Source GitHubCli`）に合わせて試行・整理する。

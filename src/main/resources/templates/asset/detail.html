@@ -8,12 +8,12 @@
   <div th:replace="~{layout :: messages}"></div>
   <dl class="detail">
     <dt>状態</dt><dd><span class="badge" th:classappend="${asset.retired ? 'RETIRED' : ''}" th:text="${asset.retired ? '廃棄済み' : '使用中'}">使用中</span>
-      <span th:if="${asset.retiredAt}" class="muted" th:text="|（${#temporals.format(asset.retiredAt, 'yyyy-MM-dd HH:mm')}）|"></span></dd>
+      <span th:if="${asset.retiredAt}" class="muted" th:text="|（${@displayTime.format(asset.retiredAt)}）|"></span></dd>
     <dt>分類</dt><dd th:text="${asset.categoryLabel}">ノートPC</dd>
     <dt>保管場所</dt><dd th:text="${asset.location}">本社3F</dd>
     <dt>備考</dt><dd th:text="${asset.note} ?: '—'" style="white-space: pre-wrap">—</dd>
-    <dt>登録日時</dt><dd th:text="${#temporals.format(asset.registeredAt, 'yyyy-MM-dd HH:mm')}">2026-12-01</dd>
-    <dt>更新日時</dt><dd th:text="${#temporals.format(asset.updatedAt, 'yyyy-MM-dd HH:mm')}">2026-12-01</dd>
+    <dt>登録日時</dt><dd th:text="${@displayTime.format(asset.registeredAt)}">2026-12-01</dd>
+    <dt>更新日時</dt><dd th:text="${@displayTime.format(asset.updatedAt)}">2026-12-01</dd>
   </dl>
 
   <section th:unless="${asset.retired}">

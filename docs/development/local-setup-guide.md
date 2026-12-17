@@ -2,7 +2,7 @@
 
 版：v0.3（2026-11-19、Windowsローカル検証結果を反映）
 
-対象：KOIKI Framework `0.1.0-preview.2` を使う Scaffold
+対象：KOIKI Framework `0.1.0-preview.2` を使う備品貸出管理アプリ（equipment-lending）
 
 本書はJAR／Docker Compose方式の手順です。Kubernetesは[専用手順書](kubernetes-local-guide.md)を使います。
 **JAR／ComposeとKubernetesの同時実行は禁止です。** Kubernetesから切り替えるときは、専用scriptのStopで
@@ -65,7 +65,7 @@ GitHub Releaseの固定版ZIP
   ↓ 同梱installerで内部hash照合・Maven登録
 <user profile>/.m2/repository/org/koikifw/<artifact>/0.1.0-preview.2/
   ↓ MavenがParent・BOM・必要な依存を参照してアプリをbuild
-<repository>/target/koiki-java-scaffold.jar
+<repository>/target/equipment-lending.jar
   ├ BOOT-INF/classes/   アプリのcode・画面・設定
   └ BOOT-INF/lib/       必要なFramework／Spring等の依存JAR
   ↓ java -jar（Start scriptが実行）
@@ -250,7 +250,7 @@ Ready. Next: pwsh ./tools/run-local.ps1 -Action CreateAdmin
 docker compose ps db
 Test-Path ./.env
 Test-Path ./.koiki/downloads/koiki-framework-0.1.0-preview.2.zip
-Test-Path ./target/koiki-java-scaffold.jar
+Test-Path ./target/equipment-lending.jar
 ```
 
 DBがrunning／healthy、3つのファイル確認がすべて`True`であることを確認します。
@@ -278,8 +278,8 @@ $markerPath = Join-Path $mavenRepo '.koiki-distributions/0.1.0-preview.2.json'
 $marker = Get-Content $markerPath -Raw | ConvertFrom-Json
 $marker | Select-Object schemaVersion, version, coordinates, payloads
 Get-ChildItem (Join-Path $mavenRepo 'org/koikifw/koiki-starter-web-mvc/0.1.0-preview.2')
-jar tf ./target/koiki-java-scaffold.jar | Select-String 'BOOT-INF/lib/koiki-'
-jar tf ./target/koiki-java-scaffold.jar | Select-String 'BOOT-INF/lib/.*-(sources|javadoc)\.jar$'
+jar tf ./target/equipment-lending.jar | Select-String 'BOOT-INF/lib/koiki-'
+jar tf ./target/equipment-lending.jar | Select-String 'BOOT-INF/lib/.*-(sources|javadoc)\.jar$'
 ```
 
 markerはschemaVersion=2、version=0.1.0-preview.2、coordinates=14、payloads=42です。
@@ -302,11 +302,12 @@ pwsh ./tools/run-local.ps1 -Action CreateAdmin
 正常時：
 
 ```text
-Initial local administrator created. Role: SCAFFOLD_ADMIN; permission: SCAFFOLD:ADMIN.
+Initial local administrator created. Role: APP_ADMIN; permission: MEMBER:ADMIN. Roles EQUIPMENT_STAFF and EQUIPMENT_USER are ready to assign.
 ```
 
 この操作は同じアプリJARを非Webで起動し、migration適用後、初期ユーザーと管理用role／permission・Auditを登録して終了します。
-`SCAFFOLD:ADMIN`はアプリ側の管理用権限の印です。管理画面や全routeの認可を迂回する特権は提供しません。
+`APP_ADMIN`は利用者管理（`MEMBER:ADMIN`）だけを持ちます。備品や予約は扱えず、全routeの認可を迂回する特権もありません。
+備品担当・利用者は、管理者がブラウザの「利用者管理」から登録してロールを付けます。
 
 ユーザーが1件でも存在する場合は拒否します。再実行によるpassword変更・追加ユーザー作成はできません。
 登録成功後は繰り返す必要がありません。本番向け初期登録・password回復とは分けたローカル開発用経路です。
@@ -322,9 +323,12 @@ pwsh ./tools/run-local.ps1 -Action Start
 ```
 
 PC上のJavaでアプリJARを実行します。このterminalは起動中のまま保持します。
-正常時は`Tomcat started on port 8080`、`Started ScaffoldApplication`等が表示されます。
+正常時は`Tomcat started on port 8080`、`Started EquipmentLendingApplication`等が表示されます。
 DB等の確認コマンドは別のPowerShell terminalを同じrepository rootで開いて実行します。
 起動済みアプリcontainerがある場合は、先に§7のStopContainerで停止します。
+
+利用者登録・password再設定では、漏洩passwordを既定でHave I Been Pwned（`api.pwnedpasswords.com`）へ照会します。
+外部へ接続できない環境では、起動前に`$env:EQUIPMENT_PASSWORDCHECK_MODE = 'offline'`を設定すると同梱の短い拒否リストで代用します（WARN logが出ます）。
 
 ### B. コンテナ実行：Dockerでアプリを起動する
 
@@ -335,7 +339,7 @@ PC上でJARを実行中であれば、そのterminalでCtrl+Cを押して終了�
 pwsh ./tools/run-local.ps1 -Action StartContainer
 ```
 
-scriptは、生成済みの`target/koiki-java-scaffold.jar`からimageをbuildし、Composeのapp profileでDBとアプリを起動します。
+scriptは、生成済みの`target/equipment-lending.jar`からimageをbuildし、Composeのapp profileでDBとアプリを起動します。
 DB healthyと`/login`のHTTP200を確認した後、次のメッセージでterminalへ戻ります。
 初回はJava runtime imageのdownloadにも時間がかかります。
 
@@ -359,7 +363,7 @@ DB接続先はcontainer間の`db:5432`となり、appの公開portは`127.0.0.1:
 
 - 未ログイン時は`/login`へ移動する。
 - §5で登録したメール・passwordでホームが表示される。
-- User IDが表示され、Permissionsに`SCAFFOLD:ADMIN`が含まれる。
+- ヘッダーに登録したメールアドレスと「利用者管理」メニューが表示される。
 - ログアウトbuttonを押すとログイン画面へ戻る。
 - ログアウト後にホームURLを開き直すとログインが必要になる。
 
@@ -486,7 +490,7 @@ clone先には本sessionの検証用ユーザー・`.env`・password・DBデー�
 | pwsh／javac／javaが見つからない、Java版エラー | PowerShell 7・JDK 21のinstall、PATH・JAVA_HOMEを確認しterminalを開き直す |
 | Docker Serverへ接続できない | Dockerを起動し、`docker version`のServer応答・Linux container設定を確認 |
 | 5432／8080が使用中 | §2のport確認で既存processを特定する。別用途のDB／Javaを無断停止せず、環境を整理して再実行 |
-| 初回Prepare前のCompose操作でSCAFFOLD_DB_PASSWORD不足 | `.env`未作成の場合は§4のPrepareを先に実行する。Composeは状態確認のpsでも設定を展開するため、このエラーになり得る。既存.envがある場合は次の行を参照 |
+| 初回Prepare前のCompose操作でEQUIPMENT_DB_PASSWORD不足 | `.env`未作成の場合は§4のPrepareを先に実行する。Composeは状態確認のpsでも設定を展開するため、このエラーになり得る。既存.envがある場合は次の行を参照 |
 | .envの値が空、Unsupported .env syntax/key | `.env.example`を参照しKEY=valueで設定。Prepareは既存.envを補完・上書きしない |
 | DBがhealthyにならない／DB認証失敗 | `docker compose ps -a db`と`docker compose logs --tail 100 db`を確認。既存volumeと.envのpassword不一致にも注意。volumeを安易に削除しない |
 | ZIP取得失敗、HTTP／DNS／TLSエラー | 社内host・repository・gh認証／読取権限・proxy・社内証明書設定を確認。publicへ切り替えて回避しない |

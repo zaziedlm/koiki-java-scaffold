@@ -10,7 +10,7 @@
     <dt>メールアドレス</dt><dd th:text="${member.email}">a@example.com</dd>
     <dt>状態</dt><dd><span class="badge" th:classappend="${member.status}" th:text="${member.status == 'ACTIVE' ? '有効' : '無効'}">有効</span></dd>
     <dt>ロール</dt><dd th:text="${member.roleLabels.empty ? 'なし' : #strings.listJoin(member.roleLabels, '、')}">利用者</dd>
-    <dt>登録日時</dt><dd th:text="${#temporals.format(member.registeredAt, 'yyyy-MM-dd HH:mm')}">2026-12-01</dd>
+    <dt>登録日時</dt><dd th:text="${@displayTime.format(member.registeredAt)}">2026-12-01</dd>
   </dl>
 
   <section>

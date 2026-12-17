@@ -31,3 +31,5 @@ td.nowrap, th.nowrap { white-space: nowrap; }
 .inline-form { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; }
 .inline-form label { margin-top: 0; }
 @media (max-width: 48rem) { dl.detail { grid-template-columns: 1fr; } }
+a.card { text-decoration: none; color: inherit; display: block; }
+a.card:hover { border-color: #075ea8; }

@@ -1,4 +1,7 @@
-/** Application root of the KOIKI Java Scaffold. Replace {@code com.example.equipment} per project. */
+/**
+ * Application root of Equipment Lending: shared security, navigation and local bootstrap.
+ * Business modules are its direct subpackages.
+ */
 @NullMarked
 package com.example.equipment;
 

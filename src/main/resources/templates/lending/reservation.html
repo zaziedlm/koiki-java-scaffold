@@ -12,19 +12,19 @@
     <dt>申請者</dt><dd th:text="${r.requesterEmail}">user@example.com</dd>
     <dt>期間</dt><dd th:text="|${r.startDate} 〜 ${r.endDate}|">2026-12-01 〜 2026-12-03</dd>
     <dt>利用目的</dt><dd th:text="${r.purpose}">会議</dd>
-    <dt>申請日時</dt><dd th:text="${#temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-01 10:00</dd>
+    <dt>申請日時</dt><dd th:text="${@displayTime.format(r.createdAt)}">2026-12-01 10:00</dd>
     <th:block th:if="${r.decidedAt != null}">
-      <dt>承認・却下</dt><dd th:text="|${#temporals.format(r.decidedAt, 'yyyy-MM-dd HH:mm')} ${r.decidedByEmail}|">2026-12-01 staff@example.com</dd>
+      <dt>承認・却下</dt><dd th:text="|${@displayTime.format(r.decidedAt)} ${r.decidedByEmail}|">2026-12-01 staff@example.com</dd>
       <dt>コメント</dt><dd th:text="${r.decisionComment} ?: '—'">—</dd>
     </th:block>
     <th:block th:if="${r.lentAt != null}">
-      <dt>貸出</dt><dd th:text="|${#temporals.format(r.lentAt, 'yyyy-MM-dd HH:mm')} ${r.lentByEmail}|">2026-12-01 staff@example.com</dd>
+      <dt>貸出</dt><dd th:text="|${@displayTime.format(r.lentAt)} ${r.lentByEmail}|">2026-12-01 staff@example.com</dd>
     </th:block>
     <th:block th:if="${r.returnedAt != null}">
-      <dt>返却</dt><dd th:text="|${#temporals.format(r.returnedAt, 'yyyy-MM-dd HH:mm')} ${r.returnedByEmail}|">2026-12-03 staff@example.com</dd>
+      <dt>返却</dt><dd th:text="|${@displayTime.format(r.returnedAt)} ${r.returnedByEmail}|">2026-12-03 staff@example.com</dd>
     </th:block>
     <th:block th:if="${r.cancelledAt != null}">
-      <dt>取消</dt><dd th:text="${#temporals.format(r.cancelledAt, 'yyyy-MM-dd HH:mm')}">2026-12-01</dd>
+      <dt>取消</dt><dd th:text="${@displayTime.format(r.cancelledAt)}">2026-12-01</dd>
       <dt>取消理由</dt><dd th:text="${r.cancelReason} ?: '—'">—</dd>
     </th:block>
   </dl>

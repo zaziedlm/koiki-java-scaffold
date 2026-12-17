@@ -16,8 +16,8 @@ Kubernetesを使う場合に`run-local.ps1`を実行する必要はありませ�
 | --- | --- | --- |
 | 操作script | `tools/run-local.ps1` | `tools/run-kubernetes-local.ps1` |
 | 配備定義 | `compose.yaml` | `deploy/kubernetes/overlays/local/` |
-| アプリimage | `koiki-java-scaffold:local` | `koiki-java-scaffold:k8s-local` |
-| DB | Composeの`db`／既存volume | 専用namespace内の`scaffold-db`／専用PVC |
+| アプリimage | `equipment-lending:local` | `equipment-lending:k8s-local` |
+| DB | Composeの`db`／既存volume | 専用namespace内の`equipment-db`／専用PVC |
 | 秘密値 | repository rootの`.env` | `.koiki/kubernetes-local/secrets.json` |
 | ブラウザURL | `http://127.0.0.1:8080/` | `http://127.0.0.1:18080/`（Forward中） |
 | Session Cookie | 既存設定 | 既存設定（方式切替時にbrowser側を消去） |
@@ -41,7 +41,7 @@ deploy/kubernetes/
 tools/run-kubernetes-local.ps1
 ```
 
-専用namespaceは`koiki-scaffold-local`、操作contextは`rancher-desktop`に固定します。
+専用namespaceは`equipment-lending-local`、操作contextは`rancher-desktop`に固定します。
 scriptはAPI接続先がloopbackであることと、server versionが1.37.2（K3s suffixを許容）であることを確認します。
 現在選択中のcontextや既定namespaceは変更しません。クラスタ設定全体のresetも行いません。
 
@@ -97,7 +97,7 @@ pwsh ./tools/run-kubernetes-local.ps1 -Action Prepare
 1. ローカルクラスタと、Kubernetesアプリが停止中であることを確認する。
 2. 既存の取得wrapperで固定版Frameworkを照合・Maven登録する。
 3. Maven Wrapperで`verify`を実行し、アプリJARを生成する。test用PostgreSQLは従来どおりTestcontainersで実行する。
-4. 共通Dockerfileから`koiki-java-scaffold:k8s-local`をbuildする。
+4. 共通Dockerfileから`equipment-lending:k8s-local`をbuildする。
 5. 専用namespaceを作り、初回だけ独立したランダム秘密値を生成してSecretへ登録する。
 6. local overlayを適用し、PostgreSQLのReadyを待つ。アプリはreplicas=0で保持する。
 
@@ -143,7 +143,7 @@ PCの環境変数とComposeの`.env`を書き換えず、終了時は自分で�
 Javaの起動・終了logを表示し、正常時は次の2つのメッセージを確認できます。
 
 ```text
-Initial local administrator created. Role: SCAFFOLD_ADMIN; permission: SCAFFOLD:ADMIN.
+Initial local administrator created. Role: APP_ADMIN; permission: MEMBER:ADMIN. Roles EQUIPMENT_STAFF and EQUIPMENT_USER are ready to assign.
 Kubernetes administrator registration confirmed. Next: -Action Start.
 ```
 
@@ -178,7 +178,7 @@ pwsh ./tools/run-kubernetes-local.ps1 -Action Forward
 このterminalを保持し、[http://127.0.0.1:18080/](http://127.0.0.1:18080/)を開きます。
 
 - 未ログイン時にlogin画面へ移動する。
-- §5のユーザーでloginし、`SCAFFOLD:ADMIN`が表示される。
+- §5のユーザーでloginし、「利用者管理」メニューが表示される。
 - logoutでき、ホームへ再アクセスするとloginが必要になる。
 
 Pod内の待受は8080です。PC側へはloopbackの18080だけをforwardし、NodePort・Ingress・LoadBalancerは使いません。
@@ -190,13 +190,13 @@ Cookie・password・Secretの値は検証結果へ貼り付けません。
 Forwardを保持したまま、別のterminalで実行します。
 
 ```powershell
-kubectl --context rancher-desktop --namespace koiki-scaffold-local get pods -l app.kubernetes.io/name=scaffold -o wide
-kubectl --context rancher-desktop --namespace koiki-scaffold-local logs deployment/scaffold --prefix --tail=80
+kubectl --context rancher-desktop --namespace equipment-lending-local get pods -l app.kubernetes.io/name=equipment-lending -o wide
+kubectl --context rancher-desktop --namespace equipment-lending-local logs deployment/equipment-lending --prefix --tail=80
 ```
 
 PodのREADYが`1/1`、STATUSが`Running`であることと、NODEを確認します。
-logの`[pod/<Pod名>/app]`が取得元です。`Tomcat started on port 8080`、`Started ScaffoldApplication`、
-接続先`jdbc:postgresql://scaffold-db:5432/scaffold`を確認します。
+logの`[pod/<Pod名>/app]`が取得元です。`Tomcat started on port 8080`、`Started EquipmentLendingApplication`、
+接続先`jdbc:postgresql://equipment-db:5432/equipment`を確認します。
 Springの起動メッセージ自体はComposeでも同じなので、対象context／namespaceのPod情報とlogを合わせて判断します。
 アプリはPod内の8080で待ち受け、PCの18080はport-forwardの入口です。
 
@@ -247,7 +247,7 @@ Deployment／StatefulSetが両方`0/0`で、Podが表示されないことを確
 この時点のPVCのVOLUME値を控え、次の**専用PVCだけ**を削除します。
 
 ```powershell
-kubectl --context rancher-desktop --namespace koiki-scaffold-local delete pvc data-scaffold-db-0
+kubectl --context rancher-desktop --namespace equipment-lending-local delete pvc data-equipment-db-0
 ```
 
 削除完了メッセージが表示されるまで待ちます。Prepareだけを繰り返しても既存DBは空になりません。
@@ -268,16 +268,16 @@ pwsh ./tools/run-kubernetes-local.ps1 -Action Start
 pwsh ./tools/run-kubernetes-local.ps1 -Action Forward
 ```
 
-CreateAdminの成功メッセージ2つと、新しく登録したユーザーのlogin・`SCAFFOLD:ADMIN`表示を確認します。
+CreateAdminの成功メッセージ2つと、新しく登録したユーザーのlogin・「利用者管理」メニュー表示を確認します。
 空のDBではCreateAdminのJava起動時にFramework migrationが適用されます。
 
 ## 8. 問題の確認
 
 ```powershell
 pwsh ./tools/run-kubernetes-local.ps1 -Action Status
-kubectl --context rancher-desktop --namespace koiki-scaffold-local get events --sort-by=.lastTimestamp
-kubectl --context rancher-desktop --namespace koiki-scaffold-local logs deployment/scaffold --tail=100
-kubectl --context rancher-desktop --namespace koiki-scaffold-local logs statefulset/scaffold-db --tail=100
+kubectl --context rancher-desktop --namespace equipment-lending-local get events --sort-by=.lastTimestamp
+kubectl --context rancher-desktop --namespace equipment-lending-local logs deployment/equipment-lending --tail=100
+kubectl --context rancher-desktop --namespace equipment-lending-local logs statefulset/equipment-db --tail=100
 ```
 
 | 症状 | 対応 |
